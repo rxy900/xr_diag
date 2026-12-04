@@ -1,0 +1,16 @@
+# --- macOS cruft ---
+.DS_Store
+._*
+
+# --- python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- test-run outputs ---
+out/

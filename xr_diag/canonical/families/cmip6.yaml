@@ -1,0 +1,42 @@
+# cmip6 family -- CMIP6 + CMIP6Plus (NCI projects oi10 /g/data/oi10
+# and fs38 /g/data/fs38 -- the Australian ESGF publication volume,
+# ACCESS-CM2/ACCESS-ESM1-5; oi10 = 661 vars, fs38 = 358 vars,
+# every mapped alias's standard_name/units verified identical
+# across both indexes).
+#
+# Aliases seeded from the public PCMDI CMOR tables, verified against
+# the oi10 intake-spark index; standard_name + units are
+# table-INVARIANT for every mapped name (verified across up to 15 tables
+# per name). `zg` is geopotential HEIGHT (m, CF geopotential_height),
+# NOT geopotential (m2 s-2) -- it maps to the geopotential_height role
+# (the units gate rejects the other placement at bind time; the cmip5
+# zg placement is the same). tasmax/tasmin carry CF air_temperature (max/min via cell_methods
+# -- our project extensions); ps/psl carry surface_air_pressure /
+# air_pressure_at_mean_sea_level; uo/vo carry sea_water_x/y_velocity (they
+# bind via these aliases, not the sea-velocity roles' CF names). CMIP6
+# `pr` is a flux (kg m-2 s-1, CF precipitation_flux) -- deliberately NOT
+# mapped (the amount gate would reject it); `sfcWind` (CF wind_speed) and
+# `huss` (near-surface placement) are deferred, not omitted by accident.
+#
+# Table-context caveat (bounded): the same out_name never crosses tables
+# with different standard_name/units; what varies is cell_methods
+# statistics (tasmax daily max vs monthly mean-of-daily-maxima) and
+# Z-table dimensionality -- documented deferrals, not mapping errors.
+
+family: cmip6
+projects: [oi10, fs38]
+aliases:
+  eastward_wind: [ua, uas]
+  northward_wind: [va, vas]
+  air_temperature: [ta, tas]
+  specific_humidity: [hus]
+  air_pressure: [psl, ps]
+  geopotential_height: [zg]
+  geopotential:
+    - name: zg
+      transform: zg_to_geopotential
+      units_hint: m
+  air_temperature_max: [tasmax]
+  air_temperature_min: [tasmin]
+  eastward_sea_water_velocity: [uo]
+  northward_sea_water_velocity: [vo]

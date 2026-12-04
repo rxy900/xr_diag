@@ -1,0 +1,67 @@
+# barra2 family -- BARRA2 / BARRA-C2 regional reanalysis (NCI project
+# ob53, /g/data/ob53; published via the dk92 catalog; 388 vars).
+#
+# The collection is CF-rich (standard_name + units on every
+# state field), so the state fields resolve by CF FIRST with zero alias
+# maintenance; only the unsuffixed core names are seeded here. The
+# per-level FLATTENED layout (ta850, ua500, zg700, hus###, wa###, wap### --
+# one 2-D time/lat/lon field per pressure or height level, ~30 levels)
+# deliberately gets NO name aliases (~180 names, all CF-resolved).
+#
+# TRAPS (reviewed, deliberately NOT mapped): `ua1500m` carries
+# standard_name northward_wind -- a source metadata bug the units gate
+# cannot see (m s-1 either way); the CF tier itself would mis-bind it, so
+# never load it for wind products. `zg###` is geopotential HEIGHT (m) --
+# no Phi, so the z products need the Phi = g0*z transform.
+# `pr` is a flux (verdict incompatible). `orog` is surface_altitude.
+# `mrso`/`mrsos` carry a trailing newline inside their standard_name (CF
+# matching silently fails; `mrsol` is clean). `pressure` (hPa, static 1-D)
+# + `sigma` + `level_height` are UM hybrid-coordinate reference terms, not
+# data. Dimensional-collision zoo held in the review tier: CAPE (J kg-1)
+# vs geopotential, PW (kg m-2) vs precipitation, hurs (%) vs specific
+# humidity, FZL/z0/visibility/snd (m) vs geopotential_height, tauu/tauv
+# (Pa) vs air_pressure. Some fields carry a `realization` ensemble dim
+# (structural). The collection also ships pre-computed versions of our own
+# products (PW, CAPE/CIN, FZL, LR75, qfluxu/v) -- future external
+# cross-validation, not roles. NOTE (CF-table check): 110 of the
+# 187 distinct standard_names in this collection are BoM-defined, NOT in the
+# CF registry (the severe-weather diagnostics: CAPE/SRH/BWD/LCL families;
+# CF's registered freezing-level name is `freezing_level_altitude`, an
+# MSL-datum name, vs this collection's AGL variant) -- they never cf-resolve
+# and would need alias-resolved project extensions. Their FZL is AGL-datum
+# while our freezing_level product is MSL-datum: mirror comparisons must
+# subtract `orog` first. CF puts level placement in coordinates (scalar
+# coords, e.g. CMIP tas's height=2m), never in standard names -- the
+# level-in-name layout is a deviation, which stacking reconstructs.
+
+family: barra2
+projects: [ob53]
+stack:
+  hpa:
+    stems: [ta, ua, va, hus, zg]
+    suffix: '\d+'
+    coord: plev
+    units: hPa
+    coord_standard_name: air_pressure
+aliases:
+  eastward_wind: [uas]
+  northward_wind: [vas]
+  air_temperature: [tas]
+  specific_humidity: [huss]
+  air_pressure: [psl, ps]
+  geopotential:
+    - name: zg
+      transform: zg_to_geopotential
+      units_hint: m
+  air_temperature_max: [tasmax]
+  air_temperature_min: [tasmin]
+  # surface roles (surface_cape): tas/huss/ps deliberately double-
+  # bind with the profile roles' aliases above -- role resolution is
+  # per-role independent (CF -> family alias -> fallback) and the 3-D
+  # stack CF-binds the profile roles first, so the surface roles take
+  # the 2-D fields. ps carries BoM's own surface_air_pressure standard
+  # name, which no role claims (all three surface roles are cf null by
+  # design), so the alias tier is what binds it.
+  surface_air_pressure: [ps]
+  surface_air_temperature: [tas]
+  surface_specific_humidity: [huss]

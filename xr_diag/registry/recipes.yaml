@@ -1,0 +1,836 @@
+# Master derived-variable catalog.
+#
+# Each row: what a product computes, what it needs (CF roles), a reference
+# formula, and the metadata used to auto-select an earthkit-plots method.
+#
+#   implemented: true   -> a backend function exists (see xr_diag.compute)
+#   implemented: false  -> declared but not implemented; compute() raises
+recipes:
+  # ------------------------------------------------------------------
+  # Core wind + thermodynamics   (implemented: metpy/custom)
+  # ------------------------------------------------------------------
+  - id: wind_speed
+    category: Wind
+    needs: [ {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: wind_speed, units: m/s}
+    valid_range: [0, 150]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.wind_speed
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh, contour]
+    formula: "V = sqrt(u^2 + v^2)"
+    implemented: true
+
+  - id: wind_vector
+    category: Wind
+    needs: [ {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: wind_vector, units: m/s}
+    valid_range: [-150, 150]
+    backend: custom
+    function: xr_diag.compute.custom_backend.wind_vector
+    plot_kinds: [vector_field]
+    plot_type: vector
+    default_plot: quiver
+    alternative_plots: [barbs]
+    formula: "V = (u, v)"
+    implemented: true
+
+  - id: wind_direction
+    category: Wind
+    needs: [ {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: wind_direction, units: degrees}
+    valid_range: [0, 360]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.wind_direction
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh, contour]
+    formula: "D = (270 - atan2(v,u)*180/pi) mod 360 (meteorological)"
+    implemented: true
+
+  - id: relative_humidity
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: specific_humidity}, {role: air_pressure} ]
+    produces: {name: relative_humidity, units: percent}
+    # upper bound covers ice supersaturation (RH w.r.t. water reaches ~5x
+    # at T ~ -90 degC); observed 245% on CMIP5 rr3
+    valid_range: [0, 500]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.relative_humidity
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "RH = 100 e/es(T), e from q,p"
+    implemented: true
+
+  - id: dewpoint
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: specific_humidity}, {role: air_pressure} ]
+    produces: {name: dewpoint, units: degC}
+    # floor covers the dry stratosphere (q ~ 1e-6 at 1 hPa => Td ~ -110);
+    # observed -102 on CMIP5 al33
+    valid_range: [-130, 45]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.dewpoint
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "e from q,p ; Td = es^-1(e)"
+    implemented: true
+
+  - id: potential_temperature
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: air_pressure} ]
+    produces: {name: potential_temperature, units: K}
+    # ceiling covers deep columns into the stratosphere (theta ~ 930 K at
+    # 10 hPa, ~1800 K at a 1 hPa model top); observed 960 on CMIP5 rr3
+    valid_range: [150, 2000]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.potential_temperature
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [contour]
+    formula: "theta = T (p0/p)^kappa"
+    implemented: true
+
+  - id: virtual_temperature
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: specific_humidity} ]
+    produces: {name: virtual_temperature, units: K}
+    valid_range: [150, 400]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.virtual_temperature
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "Tv = T (1 + 0.61 r),  r = q/(1-q)"
+    implemented: true
+
+  - id: mixing_ratio
+    category: Thermodynamics
+    needs: [ {role: specific_humidity} ]
+    produces: {name: mixing_ratio, units: kg/kg}
+    valid_range: [0, 0.06]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.mixing_ratio
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "r = q/(1-q)"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Wind + atmospheric dynamics   (need spatial derivatives)
+  # ------------------------------------------------------------------
+  - id: wind_divergence
+    category: Dynamics
+    needs: [ {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: divergence, units: s-1}
+    valid_range: [-0.001, 0.001]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.wind_divergence
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [lat, lon]
+    formula: "div(V) = du/dx + dv/dy  (diverging colour scale)"
+    implemented: true
+
+  - id: relative_vorticity
+    category: Dynamics
+    needs: [ {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: relative_vorticity, units: s-1}
+    valid_range: [-0.001, 0.001]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.relative_vorticity
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [lat, lon]
+    formula: "zeta = dv/dx - du/dy  (diverging colour scale)"
+    implemented: true
+
+  - id: absolute_vorticity
+    category: Dynamics
+    needs: [ {role: eastward_wind}, {role: northward_wind}, {role: latitude} ]
+    produces: {name: absolute_vorticity, units: s-1}
+    valid_range: [-0.002, 0.002]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.absolute_vorticity
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "eta = zeta + f,  f = 2 Omega sin(lat)"
+    implemented: true
+
+  - id: coriolis_parameter
+    category: Dynamics
+    needs: [ {role: latitude} ]
+    produces: {name: coriolis_parameter, units: s-1}
+    valid_range: [-0.0002, 0.0002]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.coriolis_parameter
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "f = 2 Omega sin(lat)"
+    implemented: true
+
+  - id: wind_shear
+    category: Dynamics
+    needs: [ {role: eastward_wind}, {role: northward_wind},
+             {role: geopotential, dim: vertical} ]
+    produces: {name: wind_shear, units: m/s/km}
+    valid_range: [0, 100]
+    backend: custom
+    function: xr_diag.compute.custom_backend.wind_shear
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "S = sqrt((du/dz)^2 + (dv/dz)^2)"
+    implemented: true
+
+  - id: geostrophic_wind
+    category: Dynamics
+    needs: [ {role: geopotential}, {role: latitude}, {role: longitude} ]
+    produces: {name: geostrophic_wind, units: m/s}
+    # unbounded near the equator (Vg = grad(Phi)/f with f -> 0); the band
+    # only bounds mid-latitude values. Observed 221 m/s on the era5 slice
+    # (closest latitude to 0 not exactly 0)
+    valid_range: [-300, 300]
+    backend: custom
+    function: xr_diag.compute.custom_backend.geostrophic_wind
+    plot_kinds: [vector_field]
+    plot_type: vector
+    default_plot: quiver
+    alternative_plots: [barbs]
+    required_dimensions: [lat, lon]
+    formula: "ug = -(g/f) dZ/dy ; vg = (g/f) dZ/dx"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Moisture transport
+  # ------------------------------------------------------------------
+  - id: moisture_flux
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: moisture_flux, units: kg/kg*m/s}
+    valid_range: [-5, 5]
+    backend: custom
+    function: xr_diag.compute.custom_backend.moisture_flux
+    plot_kinds: [vector_field]
+    plot_type: vector
+    default_plot: quiver
+    alternative_plots: [barbs]
+    formula: "Fq = q V = (q u, q v)"
+    implemented: true
+
+  - id: moisture_flux_magnitude
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: moisture_flux_magnitude, units: kg/kg*m/s}
+    valid_range: [0, 5]
+    backend: custom
+    function: xr_diag.compute.custom_backend.moisture_flux_magnitude
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "abs(Fq) = q sqrt(u^2 + v^2)"
+    implemented: true
+
+  - id: moisture_flux_divergence
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind}, {role: northward_wind} ]
+    produces: {name: moisture_flux_divergence, units: s-1}
+    valid_range: [-0.005, 0.005]
+    backend: "metpy/custom"
+    function: xr_diag.compute.custom_backend.moisture_flux_divergence
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [lat, lon]
+    formula: "div(qV) = d(qu)/dx + d(qv)/dy  (diverging colour scale)"
+    implemented: true
+
+  - id: ivt
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind}, {role: northward_wind},
+             {role: air_pressure}, {role: air_pressure, dim: vertical} ]
+    produces: {name: ivt, units: kg/m/s}
+    valid_range: [-2000, 2000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.integrated_vapor_transport
+    plot_kinds: [vector_field]
+    plot_type: vector_scalar
+    default_plot: contourf
+    alternative_plots: [quiver]
+    formula: "IVT = (1/g) integral(q V dp)"
+    implemented: true
+
+  - id: ivt_u
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind, dim: vertical},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: eastward_integrated_vapor_transport, units: kg/m/s}
+    valid_range: [-2000, 2000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.integrated_vapor_transport_u
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "IVTu = (1/g) integral(q u dp)"
+    implemented: true
+
+  - id: ivt_v
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: northward_wind, dim: vertical},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: northward_integrated_vapor_transport, units: kg/m/s}
+    valid_range: [-2000, 2000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.integrated_vapor_transport_v
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "IVTv = (1/g) integral(q v dp)"
+    implemented: true
+
+  - id: ivt_magnitude
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: eastward_wind}, {role: northward_wind},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: integrated_vapor_transport_magnitude, units: kg/m/s}
+    valid_range: [0, 2000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.integrated_vapor_transport_magnitude
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "abs(IVT) = sqrt(IVTu^2 + IVTv^2),  IVT = (1/g) integral(q V dp)"
+    implemented: true
+
+  - id: precipitable_water
+    category: Moisture Transport
+    needs: [ {role: specific_humidity}, {role: air_pressure, dim: vertical} ]
+    produces: {name: precipitable_water, units: kg/m^2}
+    valid_range: [0, 150]
+    backend: "custom/metpy"
+    function: xr_diag.compute.custom_backend.precipitable_water
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "PW = (1/g) integral(q dp)"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Pressure + vertical structure
+  # ------------------------------------------------------------------
+  - id: geopotential_height
+    category: Pressure
+    needs: [ {role: geopotential} ]
+    produces: {name: geopotential_height, units: m}
+    valid_range: [-500, 80000]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.geopotential_height
+    plot_kinds: [scalar_field]
+    plot_type: scalar_contour
+    default_plot: contour
+    alternative_plots: [contourf]
+    formula: "Z = Phi / g,  g = 9.80665 m/s^2"
+    implemented: true
+
+  - id: layer_thickness
+    category: Pressure
+    needs: [ {role: geopotential, dim: vertical} ]
+    produces: {name: layer_thickness, units: m}
+    valid_range: [0, 20000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.layer_thickness
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [contour]
+    required_dimensions: [vertical]
+    formula: "Thickness = Z_lower - Z_upper"
+    implemented: true
+
+  - id: pressure_thickness
+    category: Pressure
+    needs: [ {role: air_pressure, dim: vertical} ]
+    produces: {name: pressure_thickness, units: Pa}
+    valid_range: [0, 115000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.pressure_thickness
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "Delta_p = p_lower - p_upper"
+    implemented: true
+
+  - id: lapse_rate
+    category: Vertical Structure
+    needs: [ {role: air_temperature}, {role: geopotential, dim: vertical} ]
+    produces: {name: lapse_rate, units: K/km}
+    valid_range: [-50, 50]
+    backend: custom
+    function: xr_diag.compute.custom_backend.lapse_rate
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "Gamma = -dT/dz"
+    implemented: true
+
+  - id: brunt_vaisala_frequency
+    category: Stability
+    needs: [ {role: air_temperature}, {role: air_pressure, dim: vertical},
+             {role: geopotential} ]
+    produces: {name: brunt_vaisala_frequency_squared, units: s-2}
+    valid_range: [-0.001, 0.01]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.brunt_vaisala_frequency_squared
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "N^2 = (g/theta) dtheta/dz"
+    implemented: true
+
+  - id: freezing_level
+    category: Vertical Structure
+    needs: [ {role: air_temperature, dim: vertical},
+             {role: geopotential, dim: vertical} ]
+    produces: {name: freezing_level_height, units: m}
+    valid_range: [-2000, 15000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.freezing_level
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "interpolate z where T(z) = 273.15 K"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Precipitation + surface diagnostics
+  # ------------------------------------------------------------------
+  - id: precipitation_rate
+    category: Precipitation
+    needs: [ {role: precipitation} ]
+    produces: {name: precipitation_rate, units: kg/m2/s}
+    valid_range: [0, 0.1]
+    backend: custom
+    function: xr_diag.compute.custom_backend.precipitation_rate
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    formula: "P_rate = Delta(P_accum)/Delta(t)"
+    implemented: true
+
+  - id: precipitation_accumulation
+    category: Precipitation
+    needs: [ {role: precipitation} ]
+    produces: {name: precipitation_accumulation, units: mm}
+    valid_range: [0, 2000]
+    backend: custom
+    function: xr_diag.compute.custom_backend.precipitation_accumulation
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    formula: "P_accum = sum(P_accum_per_step) over the time window"
+    implemented: true
+
+  - id: precipitation_anomaly
+    category: Climate
+    needs: [ {role: precipitation} ]
+    produces: {name: precipitation_anomaly, units: mm}
+    backend: custom
+    function: xr_diag.compute.custom_backend.precipitation_anomaly
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    formula: "P_anom = P - P_climatology  (diverging colour scale)"
+    implemented: true
+
+  - id: precipitation_percent_anomaly
+    category: Climate
+    needs: [ {role: precipitation} ]
+    produces: {name: precipitation_percent_anomaly, units: percent}
+    backend: custom
+    function: xr_diag.compute.custom_backend.precipitation_percent_anomaly
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    formula: "P_percent = 100 (P - P_climatology)/P_climatology"
+    implemented: true
+
+  - id: daily_temperature_range
+    category: Temperature
+    needs: [ {role: air_temperature_max}, {role: air_temperature_min} ]
+    produces: {name: daily_temperature_range, units: K}
+    valid_range: [0, 60]
+    backend: "xarray/custom"
+    function: xr_diag.compute.custom_backend.daily_temperature_range
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "DTR = Tmax - Tmin"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Climate statistics + time-derived products (any field)
+  # ------------------------------------------------------------------
+  - id: climatology
+    category: Climate Statistics
+    needs: []
+    produces: {name: climatological_mean, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.climatology
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [line]
+    required_dimensions: [time]
+    optional_inputs: [variable, climatology]
+    formula: "X_clim(month) = mean(X, same calendar month, baseline)"
+    implemented: true
+
+  - id: anomaly
+    category: Climate Statistics
+    needs: []
+    produces: {name: anomaly, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.anomaly
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    optional_inputs: [variable, climatology]
+    formula: "X_anom = X - X_climatology  (diverging colour scale)"
+    implemented: true
+
+  - id: standardized_anomaly
+    category: Climate Statistics
+    needs: []
+    produces: {name: standardized_anomaly, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.standardized_anomaly
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    optional_inputs: [variable, climatology]
+    formula: "Z = (X - mean)/std  (dimensionless)"
+    implemented: true
+
+  - id: seasonal_mean
+    category: Climate Statistics
+    needs: []
+    produces: {name: seasonal_mean, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.seasonal_mean
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [line]
+    required_dimensions: [time]
+    optional_inputs: [variable]
+    formula: "X_season = mean(X, selected season)"
+    implemented: true
+
+  - id: annual_mean
+    category: Climate Statistics
+    needs: []
+    produces: {name: annual_mean, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.annual_mean
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [line]
+    required_dimensions: [time]
+    optional_inputs: [variable]
+    formula: "X_year = mean(X, calendar year)"
+    implemented: true
+
+  - id: rolling_mean
+    category: Climate Statistics
+    needs: []
+    produces: {name: rolling_mean, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.rolling_mean
+    plot_kinds: []
+    plot_type: time_series
+    default_plot: line
+    required_dimensions: [time]
+    optional_inputs: [variable]
+    formula: "X_rolling(t) = mean(X[t-window:t])"
+    implemented: true
+
+  - id: linear_trend
+    category: Climate Statistics
+    needs: []
+    produces: {name: linear_trend, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.linear_trend
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    optional_inputs: [variable]
+    formula: "fit X(t)=a*t+b ; output slope a  (diverging colour scale)"
+    implemented: true
+
+  - id: percentile
+    category: Climate Statistics
+    needs: []
+    produces: {name: percentile, units: ""}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.percentile
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    optional_inputs: [variable]
+    formula: "Xp = percentile(X, p)"
+    implemented: true
+
+  - id: extreme_frequency
+    category: Climate Statistics
+    needs: []
+    produces: {name: extreme_frequency, units: count}
+    backend: statistical
+    function: xr_diag.compute.statistical_backend.extreme_frequency
+    plot_kinds: [scalar_field]
+    plot_type: statistical_scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [time]
+    optional_inputs: [variable, threshold]
+    formula: "N = count(X > threshold)"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Advanced atmospheric stability
+  # ------------------------------------------------------------------
+  - id: cape
+    category: Atmospheric Stability
+    needs: [ {role: air_temperature, dim: vertical},
+             {role: specific_humidity, dim: vertical},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: convective_available_potential_energy, units: J/kg}
+    # small negative floor: metpy surface_based_cape_cin returns numerical
+    # negatives in very stable columns (observed -329 on wb00, -80 on
+    # cmip5-al33)
+    valid_range: [-400, 8000]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.cape
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "CAPE = int g (Tv_parcel - Tv_env)/Tv_env dz (positive buoyancy)"
+    implemented: true
+
+  - id: cin
+    category: Atmospheric Stability
+    needs: [ {role: air_temperature, dim: vertical},
+             {role: specific_humidity, dim: vertical},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: convective_inhibition, units: J/kg}
+    valid_range: [-3000, 0.5]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.cin
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "CIN = int g (Tv_parcel - Tv_env)/Tv_env dz (negative buoyancy)"
+    implemented: true
+
+  - id: lifted_index
+    category: Atmospheric Stability
+    needs: [ {role: air_temperature, dim: vertical},
+             {role: specific_humidity, dim: vertical},
+             {role: air_pressure, dim: vertical} ]
+    produces: {name: lifted_index, units: K}
+    # upper bound covers strongly stable polar columns (observed 52.7 K on
+    # wb00, 43.6 on cmip5-al33)
+    valid_range: [-30, 60]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.lifted_index
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "LI = T_env(500 hPa) - T_parcel(500 hPa)"
+    implemented: true
+
+  - id: surface_cape
+    category: Atmospheric Stability
+    needs: [ {role: air_temperature, dim: vertical},
+             {role: specific_humidity, dim: vertical},
+             {role: air_pressure, dim: vertical},
+             {role: surface_air_pressure},
+             {role: surface_air_temperature},
+             {role: surface_specific_humidity} ]
+    produces: {name: surface_convective_available_potential_energy, units: J/kg}
+    # the surface-forced variant of cape: the parcel starts at the
+    # dataset's own surface fields (ps/ts/qs) instead of the lowest
+    # finite archive level -- the initialisation measured against the
+    # BoM's native-levels product (zero-band recovery 0.884, r 0.8524
+    # over a DJF slice). Below-ground levels are masked per column
+    # inside the kernel; small negative floor matches cape.
+    valid_range: [-400, 8000]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.surface_cape
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    required_dimensions: [vertical]
+    formula: "CAPE, parcel started at the surface point (ps, ts, qs)"
+    implemented: true
+
+  - id: equivalent_potential_temperature
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: specific_humidity}, {role: air_pressure} ]
+    produces: {name: equivalent_potential_temperature, units: K}
+    # ceiling covers deep columns (theta_e ~ theta in the dry stratosphere;
+    # observed 960 on CMIP5 rr3)
+    valid_range: [200, 2000]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.equivalent_potential_temperature
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [contour]
+    formula: "moist potential temperature (parcel equations)"
+    implemented: true
+
+  - id: wet_bulb_temperature
+    category: Thermodynamics
+    needs: [ {role: air_temperature}, {role: specific_humidity}, {role: air_pressure} ]
+    produces: {name: wet_bulb_temperature, units: K}
+    valid_range: [150, 400]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.wet_bulb_temperature
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "saturated parcel temperature (thermodynamic constraints)"
+    implemented: true
+
+  # ------------------------------------------------------------------
+  # Ocean + generic vector framework
+  # ------------------------------------------------------------------
+  - id: ocean_current_speed
+    category: Ocean
+    needs: [ {role: eastward_sea_water_velocity}, {role: northward_sea_water_velocity} ]
+    produces: {name: ocean_current_speed, units: m/s}
+    valid_range: [0, 5]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.ocean_current_speed
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "Speed = sqrt(uo^2 + vo^2)"
+    implemented: true
+
+  - id: ocean_current_direction
+    category: Ocean
+    needs: [ {role: eastward_sea_water_velocity}, {role: northward_sea_water_velocity} ]
+    produces: {name: ocean_current_direction, units: degrees}
+    valid_range: [0, 360]
+    backend: metpy
+    function: xr_diag.compute.metpy_backend.ocean_current_direction
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "Direction = atan2(vo, uo)"
+    implemented: true
+
+  - id: ocean_current_vector
+    category: Ocean
+    needs: [ {role: eastward_sea_water_velocity}, {role: northward_sea_water_velocity} ]
+    produces: {name: ocean_current_vector, units: m/s}
+    valid_range: [-5, 5]
+    backend: custom
+    function: xr_diag.compute.custom_backend.ocean_current_vector
+    plot_kinds: [vector_field]
+    plot_type: vector
+    default_plot: quiver
+    alternative_plots: [streamplot]
+    formula: "V = (uo, vo)"
+    implemented: true
+
+  - id: vector_magnitude
+    category: Generic Vector
+    needs: [ {role: vector_x}, {role: vector_y} ]
+    produces: {name: vector_magnitude, units: ""}
+    backend: custom
+    function: xr_diag.compute.custom_backend.vector_magnitude
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "abs(V) = sqrt(Vx^2 + Vy^2)"
+    implemented: true
+
+  - id: vector_direction
+    category: Generic Vector
+    needs: [ {role: vector_x}, {role: vector_y} ]
+    produces: {name: vector_direction, units: degrees}
+    valid_range: [0, 360]
+    backend: metpy
+    function: xr_diag.compute.custom_backend.vector_direction
+    plot_kinds: [scalar_field]
+    plot_type: scalar
+    default_plot: contourf
+    alternative_plots: [pcolormesh]
+    formula: "Direction = atan2(Vy, Vx)  (configurable convention)"
+    implemented: true

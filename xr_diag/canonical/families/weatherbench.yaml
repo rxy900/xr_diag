@@ -1,0 +1,51 @@
+# weatherbench family -- WeatherBench (NCI project wb00, /g/data/wb00).
+#
+# KEY QUIRK: WB00 files are ATTRIBUTE-LESS (no units / standard_name;
+# ECMWF short names), so every alias here carries a `units_hint` -- a
+# DOCUMENTED HYPOTHESIS, not file evidence (names verified against the
+# coecms ERA5 paramId database; WB00 is ERA5-derived).
+# `tp` SEMANTICS: the wb00 tp archive holds PER-STEP HOURLY TOTALS in
+# metres (8784 hourly steps in the 2016 5.625-deg file, wet-cell series
+# non-monotonic around ~0.1 mm, backward differences ~50 % negative
+# noise, max 33.4 mm/h, zonal-mean = January ITCZ displaced north at
+# 6.2 mm/day). era5_tp_deaccumulate therefore produces ~50 % negative
+# amounts and the input gate refuses it; the binding uses
+# wb00_tp_amount (x water density, clip the source's tiny negative
+# noise, NO differencing). Verified end-to-end: t=K, q=kg kg-1,
+# u/v=m s-1, z=geopotential m2 s-2, level=hPa; the t2m/u10/v10 surface
+# hints sit inside the declared bands (t2m [212, 314] K, u10 [-17,
+# 20.6] m s-1, v10 [-21.3, 17.4] m s-1).
+#
+# `q` SEMANTIC NOTE: WeatherBench's docs
+# describe q as "Mixing ratio of water vapor", but the data are
+# ERA5-derived (paramId 133 = specific humidity, same kg kg-1); the
+# binding follows the paramId semantics -- specific_humidity -- and
+# reads the doc wording as loose phrasing (leg-verified: the
+# dewpoint/RH/theta-e chain passes on the q column).
+#
+# TRAPS from the same form (deliberately NOT mapped): `vo` is vorticity
+# (the global fallback tier proposed the ocean current -- the strongest
+# argument for strictness="curated" on metadata-poor collections);
+# `orography` (m) is surface terrain (CF surface_altitude), NOT
+# geopotential height -- binding it would break the 3-D column products.
+
+family: weatherbench
+projects: [wb00]
+aliases:
+  eastward_wind:
+    - {name: u, units_hint: m s-1}
+    - {name: u10, units_hint: m s-1}
+  northward_wind:
+    - {name: v, units_hint: m s-1}
+    - {name: v10, units_hint: m s-1}
+  air_temperature:
+    - {name: t, units_hint: K}
+    - {name: t2m, units_hint: K}
+  specific_humidity:
+    - {name: q, units_hint: kg kg-1}
+  geopotential:
+    - {name: z, units_hint: m2 s-2}
+  precipitation:
+    - name: tp
+      transform: wb00_tp_amount
+      units_hint: m

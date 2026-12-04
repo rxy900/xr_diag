@@ -1,0 +1,45 @@
+# barpa family -- BARPA regional climate (BARPA-C / BARPA-R; NCI project
+# py18, /g/data/py18; published via the dk92 catalog; 313 vars,
+# AUST-04 / AUS-15 domains, ERA5 / ACCESS-CM2 driven).
+#
+# Same conventions and same trap set as the barra2 family
+# (see families/barra2.yaml): CF-rich so the state fields resolve CF-first
+# (per-level suffix pattern deliberately unaliased); `ua1500m` carries
+# standard_name northward_wind (source metadata bug, gate-blind -- never
+# load it for wind products); `zg###` is height (m, no Phi);
+# `pr` flux (unmapped); `orog` surface_altitude; `mrso`/`mrsos` trailing
+# newline in standard_name; `pressure`/`sigma`/`level_height` hybrid-
+# coordinate reference terms. Extra quirks vs barra2: `MUCAPEmax` /
+# `MUCINmax` carry non-CF standard_name strings ("most_unstable_CAPE"),
+# and the severe-weather composite parameters (SHIP, STP, SCP, DCP,
+# AUSWIND) are dimensionless indices with no role. Zero UNITS-MISMATCH in
+# the harvest; fluxes are instantaneous (no deaccumulation transform).
+
+# NOTE (CF-table check): 35 of the 112 distinct standard_names
+# here are BoM-defined, not in the CF registry (incl. `most_unstable_CAPE`/
+# `most_unstable_CIN`, `auswind_parameter`, the SHIP/STP/SCP/DCP composites)
+# -- they never cf-resolve; any future roles are alias-resolved project
+# extensions only. Same AGL-datum FZL mirror trap as barra2 (subtract
+# `orog` before comparing with our MSL-datum freezing_level product).
+
+family: barpa
+projects: [py18]
+stack:
+  hpa:
+    stems: [ta, ua, va, hus, zg]
+    suffix: '\d+'
+    coord: plev
+    units: hPa
+    coord_standard_name: air_pressure
+aliases:
+  eastward_wind: [uas]
+  northward_wind: [vas]
+  air_temperature: [tas]
+  specific_humidity: [huss]
+  air_pressure: [psl, ps]
+  geopotential:
+    - name: zg
+      transform: zg_to_geopotential
+      units_hint: m
+  air_temperature_max: [tasmax]
+  air_temperature_min: [tasmin]

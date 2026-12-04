@@ -1,0 +1,38 @@
+# cmip5 family -- CMIP5 (NCI projects rr3 + al33, many-to-one to this
+# family; rr3 = 651 vars, al33 = 671 vars).
+#
+# Aliases seeded from the public PCMDI CMOR tables and verified at file
+# level against both projects' intake-spark indexes: ta/tas/ua/va/hus/
+# tasmax/tasmin carry CF standard names and resolve by CF first (these
+# aliases are the curated backup); psl/ps carry air_pressure_at_mean_sea_
+# level / surface_air_pressure (why the air_pressure role needs aliases);
+# `zg` is geopotential HEIGHT (m, CF geopotential_height) -- confirmed by
+# the forms, the PCMDI CMIP5 tables, and the ACCESS output data
+# specifications (five independent confirmations across cmip5/cmip6).
+# uo/vo = sea_water_x/y_velocity (bind via these aliases). CMIP5 `pr` is
+# precipitation_flux (rainfall_flux in some tables) -- a kg m-2 s-1 flux
+# the amount gate correctly rejects; deliberately NOT mapped.
+#
+# WATCH ITEMS: rr3 `tasmax` is the only core variable in its multi-model
+# UNITS-MISMATCH set (CMOR-version heterogeneity; the bind-time gate judges
+# each file's actual attrs) -- verify on the first real rr3 run. Some rr3
+# models have a literal `u10` (single-model quirk, reachable via the
+# fallback tier; NOT added here).
+
+family: cmip5
+projects: [rr3, al33]
+aliases:
+  eastward_wind: [ua, uas]
+  northward_wind: [va, vas]
+  air_temperature: [ta, tas]
+  specific_humidity: [hus]
+  air_pressure: [psl, ps]
+  geopotential_height: [zg]
+  geopotential:
+    - name: zg
+      transform: zg_to_geopotential
+      units_hint: m
+  air_temperature_max: [tasmax]
+  air_temperature_min: [tasmin]
+  eastward_sea_water_velocity: [uo]
+  northward_sea_water_velocity: [vo]

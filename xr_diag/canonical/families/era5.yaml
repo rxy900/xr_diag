@@ -1,0 +1,37 @@
+# era5 family -- ECMWF ERA5 (NCI project rt52, /g/data/rt52).
+#
+# Verified against the real rt52 intake-spark index: all aliases
+# passed the units gate; `tp`'s transform wording
+# matched the accumulate-since-forecast-start semantics verbatim; the pl
+# vars (t, q, z, u, v) also carry CF standard names, so they resolve by CF
+# first (these aliases are the curated backup). All 13 era5 alias names
+# independently verified against the coecms ERA5 paramId database
+# (github.com/coecms/era5): u/u10/v/v10 (131/165/132/166.128), t (130.128),
+# t2m (167.128), q (133.128), z (129.128 geopotential -- confirming the
+# m2 s-2 gate), tp (228.128 total_precipitation), mx2t/mn2t (201/202.128,
+# "since previous post-processing" = the accumulation-window semantics),
+# sp (134.128 surface_pressure), msl (151.128).
+#
+# DELIBERATELY NOT mapped (never-guess; revisit with role expansion): d2m
+# (dewpoint), `r` (relative humidity), native cape/cin, d/w/vo/o3 (no
+# roles; rt52 `vo` is vorticity s-1 -- the units gate correctly rejects the
+# fallback ocean-current reading), u100/v100 (vertical placement), soil /
+# wave / radiation / fire variables. LESSON from this form: rt52 `tmax` is a
+# WAVE period parameter (units s) -- never apply a name-based auto-suggest
+# without checking its gate verdict.
+
+family: era5
+projects: [rt52]
+aliases:
+  eastward_wind: [u, u10]
+  northward_wind: [v, v10]
+  air_temperature: [t, t2m]
+  specific_humidity: [q]
+  air_pressure: [sp, msl]
+  geopotential: [z]
+  precipitation:
+    - name: tp
+      transform: era5_tp_deaccumulate
+      units_hint: m
+  air_temperature_max: [mx2t]
+  air_temperature_min: [mn2t]

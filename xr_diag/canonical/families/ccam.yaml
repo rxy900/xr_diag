@@ -1,0 +1,61 @@
+# ccam family -- CSIRO Conformal-Cubic Atmospheric Model downscales
+# (NCI project hq89; dk92 catalog ccam-hq89, 623777 rows in the
+# intake-spark parquet index, 136 mon variables).
+#
+# Layout: CORDEX-style tree under /g/data/hq89/CCAM/output-CMIP6/
+# (<driving-model>/<experiment>/<member>/CCAM-v2203-SN/v1-r1/<freq>/
+# <variable>/<version>/), one variable per file. PRESSURE-LEVEL fields
+# are LEVEL-IN-NAME (ta200..ta1000, ua*, va*, hus*, zg* at
+# 200/250/300/400/500/600/700/850/925/1000 hPa) -> stack: section below.
+# Surface/other fields are plain files (tas, huss, hurs, sfcWind, ps,
+# psl, pr, prsn, prc, evspsbl, orog, mrso, tsl, cl*, ...).
+#
+# CF-FIRST: the files carry full CF metadata (verified by opening
+# ta850: standard_name air_temperature, units K, cell_methods,
+# lat/lon/time standard names, proleptic_gregorian calendar), so the
+# stacked columns and the surface fields cf-resolve WITHOUT aliases --
+# the detection ladder's full-column rule settles ta (3-D) vs tas
+# (surface). Aliases: air_pressure (psl carries
+# air_pressure_at_mean_sea_level and ps surface_air_pressure -- neither
+# is the role's CF name; psl first, the MSL field is the synoptic
+# pressure) and the geopotential pair documented next.
+#
+# zg BINDING: the zg### files (10 levels) carry standard_name
+# geopotential_height, units m -- the same shape as barra2/cmip6 zg --
+# so the family gains the dual entry below: geopotential_height: [zg]
+# (the role these files satisfy directly) plus the zg_to_geopotential
+# transform with units_hint m (the role the z-family products need;
+# barra2/cmip6 precedent). The stack stems gain zg so the level-in-name
+# loader rebuilds its plev axis.
+#
+# TRAPS:
+# - `pr`/`prsn`/`prc` are FLUXES (kg m-2 s-1, CF precipitation_flux) --
+#   deliberately unmapped (the amount gate would reject them; cmip5/
+#   cmip6 precedent).
+# - `orog` is surface_altitude (m) -- no role; NOT geopotential.
+# - `project_id` is the DRIVING model (ACCESS-CM2, ACCESS-ESM1-5,
+#   CESM2, EC-Earth3, ERA5, NorESM2-MM, ...), not a MIP project; the
+#   consistency grouping keys on it (plus experiment/member/frequency).
+# - No domain/grid column: the largest facet-consistent group wins
+#   (select_consistent_rows); the barra2 AUST-04 preference is inert.
+# - Time span 195001-209912 (evaluation, historical, ssp126, ssp370):
+#   free-running downscale years -- a gallery run must NOT pin a target
+#   month blindly (barpa precedent).
+# - Calendar proleptic_gregorian; time units "days since 1950-01-01".
+
+family: ccam
+projects: [hq89]
+aliases:
+  air_pressure: [psl, ps]
+  geopotential_height: [zg]
+  geopotential:
+    - name: zg
+      transform: zg_to_geopotential
+      units_hint: m
+stack:
+  hpa:
+    stems: [ta, ua, va, hus, zg]
+    suffix: '\d+'
+    coord: plev
+    units: hPa
+    coord_standard_name: air_pressure

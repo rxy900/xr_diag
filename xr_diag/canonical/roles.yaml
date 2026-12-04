@@ -1,0 +1,175 @@
+# Canonical ROLE vocabulary: the shared, dataset-independent half of the
+# canonical variable map. Family-scoped aliases live in one file per dataset
+# family under families/<family>.yaml; the loader merges everything into a
+# single in-memory CanonicalTable (loader.py).
+#
+# Canonical role keys are CF Standard Names wherever a concept exists
+# (https://cfconventions.org/Data/cf-standard-names/current/build/
+# cf-standard-name-table.html); project extensions carry cf_standard_name:
+# null and are resolved by alias only.
+#
+# Resolution order:
+#   1. CF standard_name metadata -- CF-compliant datasets need no entry
+#   2. aliases[<family>] -- the NCI project id selects the family via the
+#      family files' `projects:` lists. Lists are ORDERED: put the 3-D
+#      column name before the surface name (t before t2m) so full columns
+#      win when both exist.
+#   3. fallback_aliases -- ordered; used when the project is unknown
+#
+# `canonical_units` is an enforced pint-convertibility gate (degC passes for
+# K; "m" does not pass for "m2 s-2"). `units_hint` (in the family files)
+# stamps units ONLY when the source variable has none. `transform` names a
+# builtin from xr_diag.canonical.transforms or a dotted import path.
+#
+# Dimensional gates are necessary but NOT sufficient -- they cannot
+# distinguish physical identities that share dimensions (CAPE J kg-1 vs
+# geopotential m2 s-2, column water kg m-2 vs precipitation amount, wind
+# stress Pa vs pressure). The suggest classifier's needs-review tier exists
+# for exactly that; never map from a units match alone.
+
+variables:
+  eastward_wind:
+    cf_standard_name: eastward_wind
+    canonical_units: m s-1
+    fallback_aliases: [u, u10, uwnd, uas, u_wind, ugrd, ugrd10m]
+    description: eastward wind component, any vertical placement
+
+  northward_wind:
+    cf_standard_name: northward_wind
+    canonical_units: m s-1
+    fallback_aliases: [v, v10, vwnd, vas, v_wind, vgrd, vgrd10m]
+    description: northward wind component, any vertical placement
+
+  air_temperature:
+    cf_standard_name: air_temperature
+    canonical_units: K
+    fallback_aliases: [t, t2m, t2, tas, temp, air]
+    description: air temperature, any vertical placement
+
+  specific_humidity:
+    cf_standard_name: specific_humidity
+    canonical_units: kg kg-1
+    fallback_aliases: [q, qair, hus, shum]
+    description: mass fraction of water vapour in air
+
+  air_pressure:
+    cf_standard_name: air_pressure
+    canonical_units: Pa
+    fallback_aliases: [psl, ps, pres, sp, p, pressure]
+    description: usually synthesised from a pressure-level coordinate; when
+      bound from surface fields, the true surface pressure is preferred
+      over the mean-sea-level reduced field
+
+  latitude:
+    cf_standard_name: latitude
+    canonical_units: null
+    fallback_aliases: [latitude, lat, xlat]
+    description: coordinate role; degrees_north is not pint-parseable, no gate
+
+  longitude:
+    cf_standard_name: longitude
+    canonical_units: null
+    fallback_aliases: [longitude, lon, xlong, xlon]
+    description: coordinate role; degrees_east is not pint-parseable, no gate
+
+  geopotential:
+    cf_standard_name: geopotential
+    canonical_units: m2 s-2
+    fallback_aliases: [z, geopotential, phi, gh]
+    description: geopotential (Phi, m2 s-2); the units gate rejects a z that
+      is height (m) or terrain. NOTE -- several collections ship a `zg` that
+      is geopotential HEIGHT (m); it belongs to the geopotential_height
+      role, not here
+
+  geopotential_height:
+    cf_standard_name: geopotential_height
+    canonical_units: m
+    fallback_aliases: [geopotential_height, z_heights]
+    description: height above mean sea level derived from geopotential;
+      collections with a height-valued `zg` (CMIP5/CMIP6, BARRA2, BARPA)
+      map it here -- the vertical-structure recipes need Phi, so a
+      Phi = g0*z transform is required to use it
+
+  precipitation:
+    cf_standard_name: null
+    canonical_units: kg m-2
+    fallback_aliases: [tp, pr, precipitation, precip, tp_rate]
+    description: precipitation amount over the dataset's native accumulation
+      interval, expressed as kg m-2 of water -- an application-level
+      convention, not a universal CF interpretation; rate vs amount stays a
+      recipe-level decision
+
+  air_temperature_max:
+    cf_standard_name: null
+    canonical_units: K
+    fallback_aliases: [tmax, tasmax, air_temperature_max, maximum_air_temperature]
+    description: project extension; CF expresses maxima via cell_methods
+
+  air_temperature_min:
+    cf_standard_name: null
+    canonical_units: K
+    fallback_aliases: [tmin, tasmin, air_temperature_min, minimum_air_temperature]
+    description: project extension; CF expresses minima via cell_methods
+
+  eastward_sea_water_velocity:
+    cf_standard_name: eastward_sea_water_velocity
+    canonical_units: m s-1
+    fallback_aliases: [uo, eastward_sea_water_velocity]
+    description: CMIP5/CMIP6 files carry the CF name sea_water_x_velocity,
+      so uo binds via the family alias, not via this role's cf_standard_name
+
+  northward_sea_water_velocity:
+    cf_standard_name: northward_sea_water_velocity
+    canonical_units: m s-1
+    fallback_aliases: [vo, northward_sea_water_velocity]
+    description: CMIP5/CMIP6 files carry the CF name sea_water_y_velocity,
+      so vo binds via the family alias, not via this role's cf_standard_name
+
+  vector_x:
+    cf_standard_name: null
+    canonical_units: null
+    fallback_aliases: [vector_x, vx, x_velocity]
+    description: generic aux vector component; no units gate
+
+  vector_y:
+    cf_standard_name: null
+    canonical_units: null
+    fallback_aliases: [vector_y, vy, y_velocity]
+    description: generic aux vector component; no units gate
+
+  eastward_integrated_vapor_transport:
+    cf_standard_name: null
+    canonical_units: kg m-1 s-1
+    fallback_aliases: [eastward_integrated_vapor_transport, ivtu]
+
+  northward_integrated_vapor_transport:
+    cf_standard_name: null
+    canonical_units: kg m-1 s-1
+    fallback_aliases: [northward_integrated_vapor_transport, ivtv]
+
+  surface_air_pressure:
+    cf_standard_name: null
+    canonical_units: Pa
+    fallback_aliases: [ps, sp]
+    description: true surface (terrain-following) pressure, the parcel-origin
+      level of the surface-forced CAPE variant -- project extension;
+      CF's registered air_pressure spans the 3-D level set and cannot
+      distinguish the surface field (level placement lives in scalar
+      coordinates), so the role is alias-resolved only
+
+  surface_air_temperature:
+    cf_standard_name: null
+    canonical_units: K
+    fallback_aliases: [tas, t2m]
+    description: 2-m / screen-level air temperature -- project extension;
+      shares air_temperature's standard name with the 3-D field (CF puts
+      level placement in scalar coordinates, never in names), so the role
+      is alias-resolved only
+
+  surface_specific_humidity:
+    cf_standard_name: null
+    canonical_units: kg kg-1
+    fallback_aliases: [huss, q2m]
+    description: surface / screen-level specific humidity -- project
+      extension; shares specific_humidity's standard name with the 3-D
+      field, so the role is alias-resolved only
