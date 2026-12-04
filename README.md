@@ -6,7 +6,7 @@ atmospheric variables in `xarray` datasets.
 `xr_diag` detects variable *roles* in an arbitrary dataset (CF
 `standard_name` → per-collection family aliases → fallback aliases →
 coordinate synthesis), materialises them against a canonical variable map
-(units hints → transforms → accepted-units gates), computes **52 derived
+(units hints → transforms → accepted-units gates), computes **53 derived
 variables** through MetPy/custom/statistical backends, renders them through
 three plot backends (matplotlib/Cartopy, earthkit-plots, MetPy Skew-T), and
 scores every product with an independent confidence check.
